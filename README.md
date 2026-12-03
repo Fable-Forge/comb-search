@@ -2,7 +2,7 @@
 
 Windows 上的轻量文件搜索器：双击 Ctrl 呼出浮动搜索条，边输边搜；另有「已索引内容概览」，用矩形树图看各个文件夹占了多大空间。
 
-搜索引擎用本机的 [Everything](https://www.voidtools.com/) 1.4，通过它的 IPC 接口查询。不装服务、不需要管理员权限、运行时不写任何文件。
+搜索引擎用本机的 [Everything](https://www.voidtools.com/) 1.4，通过它的 IPC 接口查询。不装服务、不需要管理员权限、运行时不写配置和日志文件。
 
 > Comb 是独立的个人项目，与 voidtools / Everything 没有关联。
 
@@ -78,8 +78,9 @@ Windows 上的轻量文件搜索器：双击 Ctrl 呼出浮动搜索条，边输
 ## 隐私与系统改动
 
 - 不联网
-- 运行时不写任何文件：没有配置、日志或缓存文件
+- 运行时不写配置、日志或缓存文件
 - 唯一的持久化：打开开机自启时，在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写一个名为 `Comb` 的值；关闭时删除
+- 开机自启开着时，会去掉 `Comb.exe` 自身的 Windows 下载标记（`Zone.Identifier`）。否则从网上下载、没有签名的 exe 每次开机被自启拉起时，Windows 都会弹「打开文件 - 安全警告」。只动 `Comb.exe` 自己，不碰其他文件；自启关着时不动它
 - 不修改 Everything 的任何配置
 
 ## 从源码构建
@@ -109,13 +110,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Csc "<csc.exe �
 
 正在运行的 Comb.exe 会占住输出文件，构建前先从托盘菜单退出。
 
-构建并执行热键恢复、窗口定位回归测试：
+构建并执行热键恢复、窗口定位、下载标记回归测试：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -RunTests
 ```
 
-测试不需要安装 Everything，也不会发送真实键盘输入。热键测试使用 Win32 替身，窗口测试执行生产代码中的几何计算。Windows CI 会执行相同命令；通过后可以在对应 Actions 运行的 Artifacts 中下载编译包。真实睡眠唤醒、混合缩放多屏和界面效果的验收步骤见 [验证说明](docs/validation.md)。
+测试不需要安装 Everything，也不会发送真实键盘输入。热键测试使用 Win32 替身，窗口测试执行生产代码中的几何计算，下载标记测试在临时目录的真实文件上执行、不碰注册表。Windows CI 会执行相同命令；通过后可以在对应 Actions 运行的 Artifacts 中下载编译包。真实睡眠唤醒、混合缩放多屏和界面效果的验收步骤见 [验证说明](docs/validation.md)。
 
 Probe 用法示例：
 

@@ -21,7 +21,7 @@ Windows 上的轻量文件搜索器。第一版（P0）用本机 Everything 1.4 
 | 路径 | 放什么 |
 |---|---|
 | `src/Engine/` | 引擎层。`IFileIndex.cs`：界面唯一依赖的接口和数据类型，与引擎无关。`EverythingIndex.cs`：Everything IPC 实现，是整个项目里唯一知道 Everything（窗口类、IPC 常量、搜索语法、扩展名列表、拉起逻辑）的文件。只引用 System 系列程序集，不引用 WPF / WinForms，Probe 也编译它。 |
-| `src/App/` | 界面与宿主：入口 / 单实例 / 托盘 / 开机自启、双击 Ctrl 钩子、搜索窗口（搜索条 / 结果 / 概览三种形态共用一个窗口和搜索框）、结果列表、概览页（`OverviewPage.cs`，嵌在搜索窗口里，不单独开窗口）、文件右键菜单（`ShellMenu.cs`，内置项 + Windows 原生右键菜单）、主题与格式化、exe 版本信息（`AssemblyInfo.cs`）。 |
+| `src/App/` | 界面与宿主：入口 / 单实例 / 托盘 / 开机自启、双击 Ctrl 钩子、搜索窗口（搜索条 / 结果 / 概览三种形态共用一个窗口和搜索框）、结果列表、概览页（`OverviewPage.cs`，嵌在搜索窗口里，不单独开窗口）、文件右键菜单（`ShellMenu.cs`，内置项 + Windows 原生右键菜单）、主题与格式化、exe 版本信息（`AssemblyInfo.cs`）、去掉 exe 自身的下载标记（`DownloadMark.cs`，只引用 System，回归测试直接编译它）。 |
 | `tools/Probe.cs` | 命令行探针，直接调引擎打印版本、总数、耗时和前几条，用来冒烟。 |
 | `tools/*RegressionTests.cs` | 无第三方依赖的回归测试，由 `build.ps1 -RunTests` 编译和执行；热键测试用 Win32 替身，不发送真实键盘输入。 |
 | `tools/IconGen.cs` | 构建时生成应用图标：用文件夹黄画一个矢量放大镜，写出多尺寸的 `bin/Comb.ico`，`build.ps1` 用 `/win32icon` 把它嵌进 exe。托盘和窗口图标运行时从 exe 自身取，不另外画。 |
@@ -38,7 +38,7 @@ Windows 上的轻量文件搜索器。第一版（P0）用本机 Everything 1.4 
 
 - 构建：`powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1`
   编译器默认用 vswhere 找最新的 Visual Studio / Build Tools 里的 Roslyn `csc.exe`，找不到时加 `-Csc <csc.exe 路径>`。Comb.exe 在运行时会占住输出文件，脚本会先检查并提示退出（托盘菜单 → 退出）。
-- 构建并执行回归：`powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -RunTests`。热键故障恢复测试使用 Win32 替身；窗口测试执行生产代码中的几何计算，不会抢占前台或发送按键。
+- 构建并执行回归：`powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -RunTests`。热键故障恢复测试使用 Win32 替身；窗口测试执行生产代码中的几何计算，不会抢占前台或发送按键；下载标记测试在临时目录的真实文件上执行，不碰注册表。
 - 冒烟：
   - `.\bin\Probe.exe ".html"`：总数、耗时、前 10 条
   - `.\bin\Probe.exe ".html" --kind doc --date week --count`：只取计数（kind = folder/file/doc/image/video，date = day/week/month）
@@ -51,7 +51,8 @@ Windows 上的轻量文件搜索器。第一版（P0）用本机 Everything 1.4 
 
 ## 运行时约束
 
-- 程序运行时不写任何文件（没有配置、日志、缓存）。唯一的持久化是开机自启的 HKCU Run 值 `Comb`。
+- 程序运行时不写配置、日志、缓存文件。持久化只有开机自启的 HKCU Run 值 `Comb`。
+- 唯一会动的文件是 `Comb.exe` 自己：开机自启开着时（打开自启的那一刻，以及之后每次启动），去掉它的 Windows 下载标记（NTFS 备用数据流 `Zone.Identifier`，见 `DownloadMark.cs`）。没有代码签名的下载 exe 带着这个标记被开机自启拉起时，Windows 每次开机都会弹「打开文件 - 安全警告」。去不掉（例如 exe 所在位置没有写权限）时只在打开自启那一刻提示一次，启动时不提示；自启本身不受影响。自启关着时不动它。
 - 不改 Everything 的配置（不碰 `Everything.ini`）。概览需要的「索引文件夹大小」由用户自己在 Everything 里打开（工具 → 选项 → 索引 → 索引文件夹大小），没开时界面给提示。
 - 找不到 Everything 窗口时，从 `Program Files\Everything\Everything.exe`（或 x86 目录下的同名路径）用 `-startup` 拉起，再等数据库加载完。所以只需勾 Comb 的「开机自启」，Everything 自己的「随系统自启动」不必勾。
 - 热键是双击 Ctrl，会和其他同样用双击 Ctrl 的工具冲突（两个都会弹出）。

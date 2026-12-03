@@ -96,6 +96,10 @@ namespace Comb.App
             searchWindow = new SearchWindow(index);
             CreateTray();
 
+            // 开机自启开着时去掉 exe 自身的下载标记，之后开机 Windows 就不再弹「打开文件 - 安全警告」。
+            // 去不掉不提示：每次启动都弹窗反而更打扰，打开自启那一刻已经提示过
+            if (AutoStart.IsEnabled()) DownloadMark.Remove(AutoStart.ExePath);
+
             hook = new DoubleCtrlHook(() => PostToUi(searchWindow.Toggle),
                 status => PostToUi(() => UpdateHotkeyStatus(status)));
             hook.Start();
@@ -215,7 +219,13 @@ namespace Comb.App
             catch (Exception ex) when (ex is UnauthorizedAccessException || ex is SecurityException)
             {
                 MessageBox.Show("修改开机自启失败：" + ex.Message, "Comb", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
+            if (!target) return;
+            int error = DownloadMark.Remove(AutoStart.ExePath);
+            if (error != 0)
+                MessageBox.Show("开机自启已打开，但没能去掉 Windows 给下载文件加的标记（错误 " + error + "）。开机时可能仍会弹出「打开文件 - 安全警告」：" +
+                    "可以右键 Comb.exe → 属性 → 勾选「解除锁定」。", "Comb", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         /// <summary>等另一个实例发来的信号（命名事件），收到后在 UI 线程上执行 action。</summary>
@@ -276,6 +286,8 @@ namespace Comb.App
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string ValueName = "Comb";
 
+        public static string ExePath { get { return Process.GetCurrentProcess().MainModule.FileName; } }
+
         public static bool IsEnabled()
         {
             using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey))
@@ -288,8 +300,7 @@ namespace Comb.App
             {
                 if (enabled)
                 {
-                    string exe = Process.GetCurrentProcess().MainModule.FileName;
-                    key.SetValue(ValueName, "\"" + exe + "\" --background");
+                    key.SetValue(ValueName, "\"" + ExePath + "\" --background");
                 }
                 else
                 {

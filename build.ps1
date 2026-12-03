@@ -71,7 +71,8 @@ if ($RunTests) {
     $testSuites = @(
         @{ Name = 'HotkeyRegressionTests'; Platform = 'anycpu'; Sources = @('src\App\DoubleCtrlHook.cs', 'tools\HotkeyRegressionTests.cs') },
         @{ Name = 'HotkeyRegressionTests-x86'; Platform = 'x86'; Sources = @('src\App\DoubleCtrlHook.cs', 'tools\HotkeyRegressionTests.cs') },
-        @{ Name = 'WindowPlacementRegressionTests'; Platform = 'anycpu'; Sources = @('src\App\WindowPlacement.cs', 'tools\WindowPlacementRegressionTests.cs') }
+        @{ Name = 'WindowPlacementRegressionTests'; Platform = 'anycpu'; Sources = @('src\App\WindowPlacement.cs', 'tools\WindowPlacementRegressionTests.cs') },
+        @{ Name = 'DownloadMarkRegressionTests'; Platform = 'anycpu'; Sources = @('src\App\DownloadMark.cs', 'tools\DownloadMarkRegressionTests.cs') }
     )
     foreach ($suite in $testSuites) {
         $testExe = Join-Path $bin ($suite.Name + '.exe')
